@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Q-CORE by Ferren</title>
+  <meta name="description" content="The Q-CORE outfit gallery by Ferren, founder of the Q-CORE style on Roblox. Gothic skins, an After Dark horror wing and a community to join.">
+  <meta name="theme-color" content="#0d0d1d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0d1d'/%3E%3Ctext x='32' y='45' font-family='Impact,sans-serif' font-size='36' fill='%237c2f36' text-anchor='middle'%3EQ%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@400;500;600&family=Mrs+Saint+Delafield&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="mist" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="side side-left" aria-hidden="true"><img src="img/scenes/angel.jpg" alt=""></div>
+  <div class="side side-right" aria-hidden="true"><img src="img/scenes/cathedral.jpg" alt=""></div>
+
+  <header class="top">
+    <a class="brand" href="#top" aria-label="Q-CORE by Ferren, back to top"><span class="brand-q">Q-CORE</span><span class="brand-sign">Ferren</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="#collection">Collection</a>
+      <a href="#after-dark">After Dark</a>
+      <a href="#community">Community</a>
+    </nav>
+    <a class="btn btn-garnet btn-sm" href="https://discord.gg/yUHukMJtHS" target="_blank" rel="noopener">Join the community</a>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <p class="eyebrow">The style that started it all</p>
+      <h1 class="hero-title">
+        <span class="hero-q">Q-CORE</span>
+        <span class="hero-sign">by Ferren</span>
+      </h1>
+      <p class="hero-lead">Gothic Roblox outfits by Ferren, founder of the Q-CORE style.</p>
+
+      <div class="ring-stage" id="ring-stage" aria-label="Q-CORE outfits, drag to turn">
+        <div class="ring" id="ring"></div>
+        <p class="ring-hint">Drag to turn · click an outfit to open it</p>
+      </div>
+    </section>
+
+    <div class="thorns" aria-hidden="true"></div>
+
+    <!-- COLLECTION -->
+    <section id="collection" class="section">
+      <div class="wrap">
+        <div class="head">
+          <p class="eyebrow">The collection</p>
+          <h2>Every outfit, signed</h2>
+          <p class="head-note">Black leather, spikes, chains and silver. Hover an outfit to bring it closer, click to see it full size.</p>
+        </div>
+        <div class="grid" id="grid"></div>
+      </div>
+    </section>
+
+    <!-- AFTER DARK -->
+    <!-- a walk through the night: the stage stays on screen while scrolling opens the gate,
+         then each horror outfit steps out of the fog -->
+    <section id="after-dark" class="night" aria-label="After Dark, Ferren's horror outfits">
+      <div class="night-stage" id="night-stage">
+        <div class="n-scenes" id="n-scenes"></div>
+        <div class="n-veil" aria-hidden="true"></div>
+        <canvas class="n-fx" id="n-fx" aria-hidden="true"></canvas>
+        <div class="n-crawler" aria-hidden="true"><img src="img/scenes/centipede.jpg" alt=""></div>
+        <div class="n-flash" aria-hidden="true"></div>
+
+        <div class="n-gate" id="gate">
+          <div class="gate-door gate-left" aria-hidden="true"></div>
+          <div class="gate-door gate-right" aria-hidden="true"></div>
+          <div class="gate-copy">
+            <p class="eyebrow eyebrow-light">The horror wing</p>
+            <h2>After Dark</h2>
+            <p>Ferren's horror outfits live behind this gate.</p>
+            <button class="btn btn-ghost" id="gate-open" type="button">Open the gate</button>
+          </div>
+        </div>
+
+        <div class="n-ui">
+          <button class="n-sound" id="n-sound" type="button" aria-pressed="false"><span class="n-sound-dot" aria-hidden="true"></span>Night sounds</button>
+          <p class="n-hint" aria-hidden="true">Keep scrolling</p>
+          <div class="n-progress" aria-hidden="true"><span></span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="thorns" aria-hidden="true"></div>
+
+    <!-- COMMUNITY -->
+    <section id="community" class="section community">
+      <div class="wrap community-grid">
+        <figure class="poster">
+          <img src="img/poster.jpg" alt="Q-CORE OUTFITS by Fer poster with a line-up of black gothic outfits" loading="lazy">
+        </figure>
+        <div class="community-copy">
+          <p class="eyebrow">Community</p>
+          <h2>Find your people</h2>
+          <p>Talk about Q-CORE, share your fits, find friends to play with and be the first to see Ferren's new outfits.</p>
+          <div class="actions">
+            <a class="btn btn-garnet" href="https://discord.gg/yUHukMJtHS" target="_blank" rel="noopener">Join the Discord</a>
+            <a class="btn btn-ghost" href="https://www.roblox.com/games/104818929648978" target="_blank" rel="noopener">Try the outfits in Roblox</a>
+          </div>
+          <p class="signature community-sign" aria-hidden="true">Ferren</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p class="signature foot-sign" aria-hidden="true">Ferren</p>
+      <p>© <span id="year">2026</span> Ferren. Q-CORE outfits and all images of them are Ferren's work. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <dialog class="viewer" id="viewer" aria-label="Outfit viewer">
+    <button class="v-close" type="button" aria-label="Close">✕</button>
+    <button class="v-nav v-prev" type="button" aria-label="Previous outfit">‹</button>
+    <figure class="v-figure">
+      <div class="v-frame">
+        <img id="v-img" alt="">
+        <span class="signature v-sign" aria-hidden="true">Ferren</span>
+      </div>
+      <figcaption>Q-CORE by Ferren · All rights reserved</figcaption>
+    </figure>
+    <button class="v-nav v-next" type="button" aria-label="Next outfit">›</button>
+  </dialog>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
