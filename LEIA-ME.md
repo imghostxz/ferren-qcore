@@ -39,7 +39,7 @@ python tools/prepare.py <pasta das roupas> <pasta das referências> [skins] [hor
 
 ## Site no ar
 
-Endereço: **https://imghostxz.github.io/ferren-qcore/** (GitHub Pages, repositório `imghostxz/ferren-qcore`).
+Endereço: **https://qcore.myghostly.com/** (Cloudflare). Cópia antiga: https://imghostxz.github.io/ferren-qcore/ (GitHub Pages). Um push atualiza só o GitHub; a Cloudflare precisa de `wrangler deploy`.
 
 Para atualizar depois de editar algo, rode nesta pasta:
 
