@@ -1,15 +1,54 @@
 // Q-CORE by Ferren: 3D outfit ring, signed collection grid, viewer, the After Dark walk through the night
-// (gate, horror outfits, weather, optional night sounds), animated mist and embers.
+// (gate, horror outfits, weather, optional night sounds) and the embers behind the page.
+// Nothing here writes HTML from text: every element is built with el(), as the security policy requires.
 (() => {
-  const $ = (s, el = document) => el.querySelector(s);
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fine = matchMedia('(pointer: fine)').matches;
+  'use strict';
 
+  // ====================== EDIT HERE ======================
   // 25 outfits from the #outfit channel, prepared by tools/prepare.py
   const SKINS = Array.from({ length: 25 }, (_, i) => `skin-${String(i + 1).padStart(2, '0')}`);
+  // the ones in the 3D ring, in order; the first one faces the visitor
+  const RING = ['skin-01', 'skin-02', 'skin-06', 'skin-07', 'skin-10', 'skin-13', 'skin-14', 'skin-16', 'skin-17', 'skin-21', 'skin-22', 'skin-23'];
+  // the ones shown large in the collection (5 of them fill the grid with no gaps); phones enlarge only the first
+  const FEATURED = ['skin-02', 'skin-06', 'skin-14', 'skin-17', 'skin-22'];
+  // After Dark, scene by scene. fx: ash, embers, rain, bats, fireflies. storm: lightning
+  const NIGHT = [
+    { bg: 'img/scenes/fog-road.jpg', skin: 'img/horror/duo.webp', at: 'center', fx: ['ash'] },
+    { bg: 'img/scenes/carnival.jpg', skin: 'img/horror/jester.webp', at: 'right', fx: ['embers'] },
+    { bg: 'img/scenes/cathedral.jpg', skin: 'img/horror/bandaged.webp', at: 'left', fx: ['rain'], storm: true },
+    { bg: 'img/scenes/haunted.jpg', skin: 'img/horror/crawler.webp', at: 'right', fx: ['bats', 'embers'] },
+    { bg: 'img/scenes/pumpkins.webp', skin: 'img/horror/duo-alt.webp', at: 'left', fx: ['fireflies'] },
+  ];
+  // =======================================================
+
+  const $ = (s, root = document) => root.querySelector(s);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const lite = !fine || window.innerWidth <= 680; // phones and tablets: fewer layers, no blur
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const thumb = (id) => `img/skins/thumb/${id}.jpg`;
   const full = (id) => `img/skins/full/${id}.jpg`;
-  const RING = ['skin-01', 'skin-02', 'skin-06', 'skin-07', 'skin-10', 'skin-13', 'skin-14', 'skin-16', 'skin-17', 'skin-21', 'skin-22', 'skin-23'];
+  const label = (id) => `Q-CORE outfit by Ferren, ${SKINS.indexOf(id) + 1} of ${SKINS.length}`;
+
+  function el(tag, className, props = {}, ...children) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    Object.entries(props).forEach(([k, v]) => (k in node ? (node[k] = v) : node.setAttribute(k, v)));
+    node.append(...children);
+    return node;
+  }
+  const signature = () => el('span', 'signature', { 'aria-hidden': 'true' }, 'Ferren');
+
+  // a phone's address bar sliding away also fires "resize", and resizing a canvas wipes it (that was the flicker):
+  // on touch screens only a change of width counts
+  function onResize(run) {
+    let w = window.innerWidth;
+    window.addEventListener('resize', () => {
+      if (!fine && window.innerWidth === w) return;
+      w = window.innerWidth;
+      run();
+    });
+  }
 
   $('#year').textContent = String(new Date().getFullYear());
   document.addEventListener('dragstart', (e) => { if (e.target.tagName === 'IMG') e.preventDefault(); });
@@ -19,146 +58,348 @@
   const onScroll = () => top.classList.toggle('is-scrolled', window.scrollY > 30);
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
+  const menu = $('#menu');
+  menu.addEventListener('click', (e) => { if (e.target.closest('a') && menu.hidePopover) menu.hidePopover(); });
 
   // ---------- viewer ----------
   const viewer = $('#viewer');
+  const vFigure = $('.v-figure');
+  const vFrame = $('#v-frame');
   const vImg = $('#v-img');
+  const vCount = $('#v-count');
   let current = 0;
+  // the small picture is already on the page: it shows at once and gives the frame its shape, the big one replaces it
   function show(i) {
     current = (i + SKINS.length) % SKINS.length;
-    vImg.src = full(SKINS[current]);
-    vImg.alt = `Q-CORE outfit by Ferren, ${current + 1} of ${SKINS.length}`;
+    const id = SKINS[current];
+    const small = $(`[data-skin="${id}"] img`);
+    vFrame.style.setProperty('--ratio', String(small && small.naturalWidth ? small.naturalWidth / small.naturalHeight : 0.625));
+    vImg.src = thumb(id);
+    vImg.alt = label(id);
+    vCount.textContent = `Outfit ${current + 1} of ${SKINS.length}`;
+    const big = new Image();
+    big.src = full(id);
+    big.decode().then(() => { if (SKINS[current] === id) vImg.src = big.src; }, () => {});
+    [1, -1].forEach((d) => { new Image().src = full(SKINS[(current + d + SKINS.length) % SKINS.length]); });
   }
   function open(id) {
     show(SKINS.indexOf(id));
     if (!viewer.open) viewer.showModal();
   }
+  // slides in from the side the visitor is heading to; the arrow keys change outfits with no motion at all
+  let slide = null;
+  function step(d, travel = 16) {
+    show(current + d);
+    if (slide) slide.cancel();
+    slide = vFrame.animate(
+      [{ opacity: 0.4, transform: reduce ? 'none' : `translateX(${d * travel}px)` }, { opacity: 1, transform: 'none' }],
+      { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+    );
+  }
   $('.v-close').addEventListener('click', () => viewer.close());
-  $('.v-prev').addEventListener('click', () => show(current - 1));
-  $('.v-next').addEventListener('click', () => show(current + 1));
-  viewer.addEventListener('click', (e) => { if (e.target === viewer) viewer.close(); });
-  document.addEventListener('keydown', (e) => {
-    if (!viewer.open) return;
+  $('.v-prev').addEventListener('click', () => step(-1));
+  $('.v-next').addEventListener('click', () => step(1));
+  viewer.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') show(current - 1);
     if (e.key === 'ArrowRight') show(current + 1);
   });
-  let sx = null;
-  viewer.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
-  viewer.addEventListener('touchend', (e) => {
-    if (sx === null) return;
-    const dx = e.changedTouches[0].clientX - sx;
-    if (Math.abs(dx) > 50) show(current + (dx < 0 ? 1 : -1));
-    sx = null;
+  // swipe: the picture follows the finger; a flick or a third of the way turns the page
+  let swipe = null;
+  let swiped = false;
+  viewer.addEventListener('click', (e) => { if (!swiped && (e.target === viewer || e.target === vFigure)) viewer.close(); });
+  vFigure.addEventListener('pointerdown', (e) => {
+    if (swipe || !e.isPrimary || e.button) return;
+    swiped = false;
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, v: 0, t: e.timeStamp, on: false };
   });
+  vFigure.addEventListener('pointermove', (e) => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    if (!swipe.on) {
+      const ax = Math.abs(e.clientX - swipe.x);
+      if (ax < 6 || ax < Math.abs(e.clientY - swipe.y)) return;
+      swipe.on = swiped = true;
+      swipe.x = e.clientX;
+      vFigure.setPointerCapture(e.pointerId);
+      if (slide) slide.cancel();
+    }
+    const dx = e.clientX - swipe.x;
+    swipe.v = (dx - swipe.dx) / Math.max(e.timeStamp - swipe.t, 8);
+    swipe.t = e.timeStamp;
+    swipe.dx = dx;
+    vFrame.style.transform = `translateX(${dx}px)`;
+  });
+  function endSwipe(e) {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const { dx, on, t } = swipe;
+    const v = e.timeStamp - t > 50 ? 0 : swipe.v;
+    swipe = null;
+    if (!on) return;
+    vFrame.style.transform = '';
+    const back = Math.abs(v) > 0.11 && Math.sign(v) !== Math.sign(dx);
+    const go = e.type === 'pointerup' && !back && (Math.abs(v) > 0.11 || Math.abs(dx) > vFrame.offsetWidth / 3);
+    if (go) step(dx < 0 ? 1 : -1, 90);
+    else slide = vFrame.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: reduce ? 0 : 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  }
+  vFigure.addEventListener('pointerup', endSwipe);
+  vFigure.addEventListener('pointercancel', endSwipe);
 
   // ---------- 3D ring ----------
-  const stage = $('#ring-stage');
-  const ring = $('#ring');
-  const cardW = () => Math.min(200, Math.max(130, window.innerWidth * 0.15));
-  let angle = 0;
-  let velocity = reduce ? 0 : 0.12;
-  let dragging = false;
-  let moved = 0;
-  let lastX = 0;
+  // Angles in degrees, speeds in degrees per second, so it turns the same on 60 and 120 Hz screens.
+  // While held, the front card stays under the finger; let go, and a spring carries the throw to the nearest outfit.
+  (function ringOfOutfits() {
+    const stage = $('#ring-stage');
+    const ring = $('#ring');
+    const pauseBtn = $('#ring-pause');
+    const STEP = 360 / RING.length;
+    const TILT = -5;
+    const DRIFT = 5;          // idle turning speed
+    const REST = 5000;        // how long it stands still after being touched
+    let radius = 0;
+    let angle = 0;
+    let speed = 0;
+    let target = 0;           // where the spring is heading; null while drifting or held
+    let tilt = TILT;
+    let tiltTo = TILT;
+    let quietUntil = 0;
+    let paused = reduce;
+    let inside = false;       // pointer over the ring: it waits
+    let drag = null;
+    let dragged = false;
+    let front = -1;
 
-  function layoutRing() {
-    const w = cardW();
-    const h = w * 1.6;
-    const step = 360 / RING.length;
-    const radius = Math.round((w / 2) / Math.tan(Math.PI / RING.length) * 1.18);
-    ring.style.setProperty('--w', `${w}px`);
-    ring.style.setProperty('--h', `${h}px`);
-    [...ring.children].forEach((card, k) => {
-      card.style.transform = `rotateY(${k * step}deg) translateZ(${radius}px)`;
+    const cards = RING.map((id, k) => {
+      const shade = el('span', 'ring-shade');
+      const face = el('button', 'ring-face', { type: 'button', 'aria-label': `Open outfit ${SKINS.indexOf(id) + 1} of ${SKINS.length}`, tabIndex: -1 },
+        el('img', '', { src: thumb(id), alt: '', width: 486, height: 760, draggable: false }), signature(), shade);
+      // after a real drag the click that follows is not a choice; Enter and Space (detail 0) always are
+      face.addEventListener('click', (e) => { if (!dragged || e.detail === 0) open(id); });
+      const card = el('div', 'ring-card', {}, face);
+      if (!lite) {
+        card.append(el('div', 'ring-back', { 'aria-hidden': 'true' }, 'Q'),
+          el('div', 'ring-mirror', { 'aria-hidden': 'true' }, el('img', '', { src: thumb(id), alt: '', width: 486, height: 760 })));
+      }
+      ring.append(card);
+      return { card, face, shade, k, lit: -1 };
     });
-    ring.dataset.radius = radius;
-  }
-  RING.forEach((id) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'ring-card';
-    b.setAttribute('aria-label', 'Open this outfit');
-    b.innerHTML = `<img src="${thumb(id)}" alt="Q-CORE outfit by Ferren"><span class="signature" aria-hidden="true">Ferren</span>`;
-    b.addEventListener('click', () => { if (moved < 6) open(id); });
-    ring.append(b);
-  });
-  layoutRing();
-  window.addEventListener('resize', layoutRing);
 
-  stage.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    moved = 0;
-    lastX = e.clientX;
-    stage.classList.add('is-dragging');
-  });
-  window.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX;
-    lastX = e.clientX;
-    moved += Math.abs(dx);
-    angle += dx * 0.3;
-    velocity = dx * 0.3;
-  });
-  window.addEventListener('pointerup', () => {
-    dragging = false;
-    stage.classList.remove('is-dragging');
-  });
-  (function spin() {
-    if (!dragging) {
-      angle += velocity;
-      const rest = reduce ? 0 : 0.12;
-      velocity += (rest * Math.sign(velocity || 1) - velocity) * 0.03;
+    function layout() {
+      const w = cards[0].card.offsetWidth;
+      radius = Math.round((w / 2) / Math.tan(Math.PI / RING.length) * (lite ? 1.16 : 1.42));
+      cards.forEach((c) => { c.card.style.transform = `rotateY(${c.k * STEP}deg) translateZ(${radius}px)`; });
     }
-    ring.style.transform = `translateZ(-${ring.dataset.radius}px) rotateX(-6deg) rotateY(${angle}deg)`;
-    requestAnimationFrame(spin);
+    const nearest = (a) => Math.round(a / STEP) * STEP;
+    const frontOf = (a) => ((Math.round(-a / STEP) % RING.length) + RING.length) % RING.length;
+    const touch = () => { quietUntil = performance.now() + REST; };
+
+    let drawn = '';
+    function draw() {
+      const turn = `translateZ(${-radius}px) rotateX(${tilt.toFixed(2)}deg) rotateY(${angle.toFixed(3)}deg)`;
+      if (turn === drawn) return;
+      drawn = turn;
+      ring.style.transform = turn;
+      cards.forEach((c) => {
+        const facing = Math.cos(((c.k * STEP + angle) * Math.PI) / 180);
+        const lit = Math.round(clamp((1 - facing) * 0.8, 0, 0.85) * 100) / 100;
+        if (lit !== c.lit) { c.lit = lit; c.shade.style.opacity = String(lit); }
+      });
+      const f = frontOf(angle);
+      if (f !== front && !stage.contains(document.activeElement)) setFront(f);
+    }
+    // only the outfit in front can be reached with Tab; the arrow keys bring the others there
+    function setFront(f) {
+      if (front >= 0) cards[front].face.tabIndex = -1;
+      front = f;
+      cards[f].face.tabIndex = 0;
+    }
+
+    // one outfit to the left or right; from the keyboard it is immediate
+    function turn(d, now) {
+      target = nearest(target === null ? angle : target) - d * STEP;
+      touch();
+      if (now || reduce) { angle = target; speed = 0; draw(); }
+    }
+    $('#ring-prev').addEventListener('click', () => turn(-1));
+    $('#ring-next').addEventListener('click', () => turn(1));
+    pauseBtn.hidden = reduce;
+    pauseBtn.addEventListener('click', () => {
+      paused = !paused;
+      pauseBtn.setAttribute('aria-pressed', String(paused));
+      if (paused) target = nearest(angle); else quietUntil = 0;
+    });
+    stage.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      turn(d, true);
+      setFront(frontOf(angle));
+      cards[front].face.focus({ preventScroll: true });
+    });
+
+    stage.addEventListener('pointerdown', (e) => {
+      if (drag || !e.isPrimary || e.button) return;
+      dragged = false;
+      target = null;
+      speed = 0;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, v: 0, on: false };
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (fine) tiltTo = TILT - ((e.clientY - stage.getBoundingClientRect().top) / stage.offsetHeight - 0.5) * 5;
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.on) {
+        const ax = Math.abs(e.clientX - drag.x);
+        if (ax < 6 || ax < Math.abs(e.clientY - drag.y)) return;
+        drag.on = dragged = true;
+        drag.x = e.clientX;
+        drag.t = e.timeStamp;
+        stage.setPointerCapture(e.pointerId); // only now: capturing on press would swallow the click on a card
+        stage.classList.add('is-dragging');
+        return;
+      }
+      const by = ((e.clientX - drag.x) / radius) * (180 / Math.PI);
+      angle += by;
+      drag.v = (by / Math.max(e.timeStamp - drag.t, 8)) * 1000;
+      drag.x = e.clientX;
+      drag.t = e.timeStamp;
+    });
+    function release(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const thrown = drag.on && e.type === 'pointerup' && e.timeStamp - drag.t < 50; // a finger that rested has no speed
+      speed = thrown && !reduce ? clamp(drag.v, -420, 420) : 0;
+      drag = null;
+      stage.classList.remove('is-dragging');
+      target = nearest(angle + speed * 0.45);
+      if (reduce) angle = target;
+      touch();
+    }
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    if (fine) {
+      stage.addEventListener('pointerenter', () => { inside = true; });
+      stage.addEventListener('pointerleave', () => { inside = false; tiltTo = TILT; });
+    }
+
+    let running = false;
+    let last = 0;
+    function frame(t) {
+      if (!running) return;
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      if (!viewer.open) {
+        if (!drag) {
+          if (target !== null) {
+            for (let i = 0; i < 4; i++) { // spring, in small steps so a slow frame cannot make it explode
+              speed += (-38 * (angle - target) - 11 * speed) * (dt / 4);
+              angle += speed * (dt / 4);
+            }
+            if (Math.abs(angle - target) < 0.02 && Math.abs(speed) < 0.2) { angle = target; speed = 0; }
+          }
+          const idle = !paused && !inside && t > quietUntil && !stage.contains(document.activeElement);
+          if (idle && (target === null || speed === 0)) {
+            target = null;
+            speed += (-DRIFT - speed) * Math.min(1, dt * 1.5);
+            angle += speed * dt;
+          } else if (!idle && target === null) target = nearest(angle + speed * 0.45);
+        }
+        tilt += (tiltTo - tilt) * (1 - Math.exp(-dt * 6));
+        draw();
+      }
+      requestAnimationFrame(frame);
+    }
+
+    layout();
+    onResize(() => { layout(); drawn = ''; draw(); });
+    if (!reduce) angle = 95; // turns into place as the page opens
+    quietUntil = performance.now() + 4000;
+    draw();
+    // it only works while it can be seen
+    new IntersectionObserver(([en]) => {
+      if (en.isIntersecting === running) return;
+      running = en.isIntersecting;
+      if (running) { last = performance.now(); requestAnimationFrame(frame); }
+    }).observe(stage);
   }());
 
   // ---------- collection grid ----------
   const grid = $('#grid');
+  const DELAYS = [0, 60, 110, 150, 180]; // closer and closer together, so a row arrives as a wave
   SKINS.forEach((id) => {
-    const t = document.createElement('button');
-    t.type = 'button';
-    t.className = 'tile';
-    t.setAttribute('aria-label', 'Open this outfit full size');
-    t.innerHTML = `<img src="${thumb(id)}" alt="Q-CORE outfit by Ferren" loading="lazy" decoding="async"><span class="signature" aria-hidden="true">Ferren</span>`;
-    t.addEventListener('click', () => open(id));
-    if (fine && !reduce) {
-      t.addEventListener('pointermove', (e) => {
-        const r = t.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width;
-        const py = (e.clientY - r.top) / r.height;
-        t.style.transform = `rotateY(${(px - 0.5) * 12}deg) rotateX(${(0.5 - py) * 10}deg) translateY(-6px)`;
-        t.style.setProperty('--mx', `${px * 100}%`);
-        t.style.setProperty('--my', `${py * 100}%`);
-      });
-      t.addEventListener('pointerleave', () => { t.style.transform = ''; });
-    }
-    grid.append(t);
+    const at = FEATURED.indexOf(id);
+    const big = at >= 0;
+    const img = el('img', '', {
+      loading: 'lazy', decoding: 'async', alt: label(id), width: 486, height: 760,
+      sizes: big ? '(max-width: 680px) 92vw, (max-width: 1080px) 46vw, 500px' : '(max-width: 680px) 46vw, (max-width: 1080px) 23vw, 250px',
+      srcset: `${thumb(id)} 486w, ${full(id)} 960w`,
+      src: thumb(id),
+    });
+    const light = el('span', 'tile-light');
+    const tile = el('button', 'tile', { type: 'button', 'aria-label': `Open outfit ${SKINS.indexOf(id) + 1} of ${SKINS.length} full size` }, img, light, signature());
+    tile.addEventListener('click', () => open(id));
+    if (fine && !reduce) tiltWithPointer(tile, light, big ? 6 : 10);
+    const cell = el('div', `cell${big ? ' is-big' : ''}${at === 0 ? ' is-lead' : ''}`, {}, tile);
+    cell.dataset.skin = id;
+    grid.append(cell);
   });
-  // tiles below the fold rise a little as they scroll in (they are visible from the start)
-  const io = new IntersectionObserver((entries) => entries.forEach((en) => {
-    if (en.isIntersecting) {
-      en.target.style.animationDelay = `${(Number(en.target.dataset.k) % 5) * 70}ms`;
-      en.target.classList.add('is-in');
-      io.unobserve(en.target);
+
+  // the tile leans towards the pointer and catches up with it softly instead of being glued to it
+  function tiltWithPointer(tile, light, most) {
+    let x = 0; let y = 0; let toX = 0; let toY = 0;
+    let box = null;
+    let last = 0;
+    let running = false;
+    function frame(t) {
+      const ease = 1 - Math.exp(-Math.min(0.05, (t - last) / 1000) * 12);
+      last = t;
+      x += (toX - x) * ease;
+      y += (toY - y) * ease;
+      if (!box && Math.abs(x) + Math.abs(y) < 0.004) {
+        x = y = 0;
+        running = false;
+        tile.style.transform = tile.style.transition = '';
+        return;
+      }
+      tile.style.transform = `rotateY(${(x * most).toFixed(2)}deg) rotateX(${(-y * most).toFixed(2)}deg)${tile.matches(':active') ? ' scale(0.98)' : ''}`;
+      requestAnimationFrame(frame);
     }
-  }), { rootMargin: '0px 0px -8% 0px' });
-  [...grid.children].forEach((t, k) => {
-    t.dataset.k = k;
-    if (t.getBoundingClientRect().top > window.innerHeight) io.observe(t);
+    tile.addEventListener('pointerenter', () => {
+      box = tile.parentElement.getBoundingClientRect();
+      tile.style.transition = 'none';
+      if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+    });
+    tile.addEventListener('pointermove', (e) => {
+      box = tile.parentElement.getBoundingClientRect();
+      const px = e.clientX - box.left;
+      const py = e.clientY - box.top;
+      toX = px / box.width - 0.5;
+      toY = py / box.height - 0.5;
+      light.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+    });
+    tile.addEventListener('pointerleave', () => { box = null; toX = toY = 0; });
+  }
+
+  // tiles below the fold rise into place the first time they are reached
+  const io = new IntersectionObserver((entries) => entries.filter((en) => en.isIntersecting).forEach((en, i) => {
+    en.target.style.transitionDelay = `${DELAYS[Math.min(i, DELAYS.length - 1)]}ms`;
+    en.target.classList.remove('is-waiting');
+    io.unobserve(en.target);
+  }), { rootMargin: '0px 0px -6% 0px' });
+  [...grid.children].forEach((cell) => {
+    if (cell.getBoundingClientRect().top > window.innerHeight) { cell.classList.add('is-waiting'); io.observe(cell); }
   });
+
+  // the poster leans with the pointer as well
+  const poster = $('#poster');
+  if (fine && !reduce) {
+    poster.addEventListener('pointermove', (e) => {
+      const b = poster.getBoundingClientRect();
+      poster.style.transform = `perspective(1200px) rotateY(${(((e.clientX - b.left) / b.width - 0.5) * 9).toFixed(2)}deg) rotateX(${((0.5 - (e.clientY - b.top) / b.height) * 6).toFixed(2)}deg)`;
+    });
+    poster.addEventListener('pointerleave', () => { poster.style.transform = ''; });
+  }
 
   // ---------- After Dark: a walk through the night ----------
   // The section is several screens tall and its stage stays pinned. Scrolling opens the gate and walks the
   // camera through it; each horror outfit then steps out of the fog, Ferren signs it, and a wall of mist
   // carries the visitor into the next scene. Every scene has its own weather drawn on a canvas.
-  const NIGHT = [
-    { bg: 'img/scenes/fog-road.jpg', skin: 'img/horror/duo.webp', at: 'center', fx: ['ash'] },
-    { bg: 'img/scenes/carnival.jpg', skin: 'img/horror/jester.webp', at: 'right', fx: ['embers'] },
-    { bg: 'img/scenes/cathedral.jpg', skin: 'img/horror/bandaged.webp', at: 'left', fx: ['rain'], storm: true },
-    { bg: 'img/scenes/haunted.jpg', skin: 'img/horror/crawler.webp', at: 'right', fx: ['bats', 'embers'] },
-    { bg: 'img/scenes/pumpkins.webp', skin: 'img/horror/duo-alt.webp', at: 'left', fx: ['fireflies'] },
-  ];
   const GATE_SCREENS = 1.2;   // scrolling spent opening the gate
   const SCENE_SCREENS = 1.15; // scrolling spent in each scene
   const PG = GATE_SCREENS / (GATE_SCREENS + NIGHT.length * SCENE_SCREENS); // share of the walk taken by the gate
@@ -178,21 +419,26 @@
   night.style.setProperty('--screens', String(1 + GATE_SCREENS + NIGHT.length * SCENE_SCREENS));
 
   const scenes = NIGHT.map((n) => {
-    const el = document.createElement('div');
-    el.className = 'n-scene';
-    el.innerHTML = `
-      <div class="n-bg" style="background-image:url('${n.bg}')"></div>
-      <div class="n-fog back"></div>
-      <div class="n-moon at-${n.at}"></div>
-      <figure class="n-figure at-${n.at}">
-        <span class="n-ground"></span>
-        <img src="${n.skin}" alt="Q-CORE horror outfit by Ferren" loading="lazy" decoding="async">
-        <span class="signature" aria-hidden="true">Ferren</span>
-      </figure>
-      <div class="n-fog front"></div>`;
-    $('#n-scenes').append(el);
-    return { ...n, el, bg: $('.n-bg', el), back: $('.back', el), front: $('.front', el), moon: $('.n-moon', el), fig: $('.n-figure', el), sign: $('.signature', el) };
+    const s = {
+      ...n,
+      bgEl: el('div', 'n-bg'),
+      back: el('div', 'n-fog back'),
+      moon: el('div', `n-moon at-${n.at}`),
+      sign: signature(),
+      front: el('div', 'n-fog front'),
+    };
+    s.fig = el('figure', `n-figure at-${n.at}`, {}, el('span', 'n-ground'),
+      el('img', '', { alt: 'Q-CORE horror outfit by Ferren', loading: 'lazy', decoding: 'async', src: n.skin }), s.sign);
+    s.el = el('div', 'n-scene', {}, s.bgEl, s.back, s.moon, s.fig, s.front);
+    $('#n-scenes').append(s.el);
+    return s;
   });
+  // the big backdrops download one scene ahead of the visitor, not all at once with the page
+  function load(sc) {
+    if (!sc || sc.loaded) return;
+    sc.loaded = true;
+    sc.bgEl.style.backgroundImage = `url("${sc.bg}")`;
+  }
 
   // where the walk is: 0 = gate shut at the top of the section, 1 = last scene at its end
   const walkSpan = () => night.offsetHeight - nightStage.offsetHeight;
@@ -205,35 +451,44 @@
     const s = p <= PG ? 0 : ((p - PG) / (1 - PG)) * NIGHT.length;
 
     // the gate swings open, then the camera passes through it
-    const open = smooth(0.06, 0.72, g);
+    const open = reduce ? 0 : smooth(0.06, 0.72, g);
     doorL.style.transform = `rotateY(${(-86 * open).toFixed(2)}deg)`;
     doorR.style.transform = `rotateY(${(86 * open).toFixed(2)}deg)`;
     gateCopy.style.opacity = String(1 - smooth(0.02, 0.28, g));
-    gateEl.style.transform = `scale(${(1 + 0.5 * smooth(0.5, 1, g)).toFixed(4)})`;
-    gateEl.style.opacity = String(1 - smooth(0.76, 1, g));
+    gateEl.style.transform = reduce ? 'none' : `scale(${(1 + 0.5 * smooth(0.5, 1, g)).toFixed(4)})`;
+    gateEl.style.opacity = String(1 - smooth(reduce ? 0.4 : 0.76, 1, g));
     gateEl.style.visibility = g >= 1 ? 'hidden' : 'visible';
     gateBtn.tabIndex = g > 0.25 ? -1 : 0;
 
     const last = NIGHT.length - 1;
-    let mist = 0.45 * Math.max(0, 1 - Math.abs(g - 0.9) / 0.14) * (p < PG + 0.02 ? 1 : 0);
+    let mist = reduce ? 0 : 0.45 * Math.max(0, 1 - Math.abs(g - 0.9) / 0.14) * (p < PG + 0.02 ? 1 : 0);
     scenes.forEach((sc, k) => {
       // d: -0.45 far behind the shut gate, 0 arriving, ~0.45 face to face, 1 leaving
       const d = p < PG ? (k === 0 ? -0.45 * (1 - g) : -9) : s - k;
-      const shown = (k === 0 ? 1 : smooth(-0.14, 0.06, d)) * (k === last || d < 1.12 ? 1 : 0);
+      const shown = (k === 0 ? 1 : smooth(reduce ? -0.03 : -0.14, reduce ? 0.03 : 0.06, d)) * (k === last || d < 1.12 ? 1 : 0);
       sc.el.style.opacity = shown.toFixed(3);
       sc.el.style.visibility = shown > 0.002 ? 'visible' : 'hidden';
       if (shown <= 0.002) return;
+      load(sc);
+      load(scenes[k + 1]);
+      if (reduce) { // the scenes fade into each other, nothing moves
+        sc.fig.style.transform = 'translate(-50%, 0)';
+        sc.sign.style.clipPath = 'none';
+        sc.back.style.opacity = '0.45';
+        sc.front.style.opacity = '0.4';
+        return;
+      }
       if (k > 0) mist = Math.max(mist, 0.9 * Math.max(0, 1 - Math.abs(d) / 0.16));
 
-      const sway = reduce ? 0 : Math.sin(time / 4200 + k) * 0.5;
-      sc.bg.style.transform = `translate(${sway.toFixed(3)}%, ${(sway * 0.6).toFixed(3)}%) scale(${(1.16 - 0.12 * smooth(-0.45, 1.05, d)).toFixed(4)})`;
+      const sway = Math.sin(time / 4200 + k) * 0.5;
+      sc.bgEl.style.transform = `translate(${sway.toFixed(3)}%, ${(sway * 0.6).toFixed(3)}%) scale(${(1.16 - 0.12 * smooth(-0.45, 1.05, d)).toFixed(4)})`;
 
       const near = smooth(k === 0 ? -0.45 : -0.1, 0.42, d);  // the outfit walks out of the fog
       const pass = k === last ? 0 : smooth(0.84, 1.08, d);   // and past the camera
       const size = (0.42 + 0.58 * near) * (1 + 0.9 * pass);
       sc.fig.style.transform = `translate(-50%, ${((1 - near) * -15 + pass * 18).toFixed(2)}vh) scale(${size.toFixed(4)})`;
       sc.fig.style.opacity = (smooth(k === 0 ? -0.45 : -0.12, k === 0 ? -0.3 : 0.05, d) * (1 - pass)).toFixed(3);
-      sc.fig.style.filter = `blur(${((1 - near) * 6 + pass * 10).toFixed(2)}px) brightness(${(0.55 + 0.45 * near).toFixed(3)})`;
+      if (!lite) sc.fig.style.filter = near === 1 && pass === 0 ? '' : `blur(${((1 - near) * 6 + pass * 8).toFixed(2)}px) brightness(${(0.55 + 0.45 * near).toFixed(3)})`;
       sc.sign.style.clipPath = `inset(0 ${(100 - 100 * smooth(0.2, 0.42, d)).toFixed(1)}% 0 0)`;
       sc.moon.style.opacity = (0.25 + 0.75 * near).toFixed(3);
       sc.back.style.transform = `translateX(${(-d * 14).toFixed(2)}%)`;
@@ -273,7 +528,7 @@
     let kinds = [];
     let parts = [];
     function size() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 2);
       w = nightStage.clientWidth;
       h = nightStage.clientHeight;
       canvas.width = Math.round(w * dpr);
@@ -361,7 +616,7 @@
       });
     }
     size();
-    window.addEventListener('resize', size);
+    onResize(size);
     return {
       frame,
       weather(next) {
@@ -468,14 +723,24 @@
   // runs only while the walk is on screen; the scroll position is eased a little for a smoother camera
   let shown = progress();
   let running = false;
+  let covered = false; // the pinned stage hides the page's own atmosphere, which then rests
+  let lastTick = 0;
+  function cover(on) {
+    if (on === covered) return;
+    covered = on;
+    document.body.classList.toggle('is-night', on);
+  }
   function tick(t) {
     if (!running) return;
+    const dt = Math.min(0.05, (t - lastTick) / 1000);
+    lastTick = t;
     const target = progress();
-    shown = reduce ? target : shown + (target - shown) * 0.14;
+    shown = reduce ? target : shown + (target - shown) * (1 - Math.exp(-dt * 9));
     if (Math.abs(target - shown) < 0.0002) shown = target;
+    cover(target > 0 && target < 1);
     render(shown, t);
     if (!reduce) {
-      fx.frame(t);
+      if (shown > 0) fx.frame(t);
       if (NIGHT[here] && NIGHT[here].storm && t > nextStrike) {
         if (nextStrike) strike();
         nextStrike = t + 5000 + Math.random() * 7000;
@@ -485,15 +750,23 @@
   }
   new IntersectionObserver(([en]) => {
     sounds.near(en.isIntersecting);
-    if (en.isIntersecting && !running) {
-      running = true;
+    if (en.isIntersecting === running) return;
+    running = en.isIntersecting;
+    if (running) {
       shown = progress();
+      lastTick = performance.now();
       requestAnimationFrame(tick);
-    } else if (!en.isIntersecting) {
-      running = false;
+    } else {
+      cover(false);
       fx.clear();
     }
-  }, { rootMargin: '200px 0px' }).observe(night);
+  }).observe(night);
+  new IntersectionObserver(([en], self) => {
+    if (!en.isIntersecting) return;
+    night.classList.add('is-near');
+    load(scenes[0]);
+    self.disconnect();
+  }, { rootMargin: '150% 0px' }).observe(night);
   render(shown, 0);
 
   // a link like ...#after-dark lands on its section even though the grid and scenes are built above by script
@@ -503,53 +776,40 @@
     if (target) requestAnimationFrame(() => (id === 'after-dark' ? window.scrollTo(0, walkTop()) : target.scrollIntoView({ behavior: 'instant' })));
   }
 
-  // ---------- mist and embers ----------
-  (function mist() {
-    const canvas = $('#mist');
+  // ---------- embers ----------
+  // only with a mouse: on phones they cost battery and scrolling smoothness for very little
+  if (fine && !reduce) {
+    const canvas = $('#embers');
     const ctx = canvas.getContext('2d');
+    const embers = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), v: 0.012 + Math.random() * 0.027, r: 0.6 + Math.random() * 1.8, p: Math.random() * 6 }));
     let w = 0;
     let h = 0;
-    const blobs = Array.from({ length: 7 }, (_, i) => ({
-      x: Math.random(), y: 0.2 + Math.random() * 0.8, r: 0.25 + Math.random() * 0.3,
-      s: 0.00004 + Math.random() * 0.00006, hue: i % 2 ? '124, 47, 54' : '142, 140, 137', a: i % 2 ? 0.16 : 0.07,
-    }));
-    const embers = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), v: 0.0004 + Math.random() * 0.0009, r: 0.6 + Math.random() * 1.8, p: Math.random() * 6 }));
-    function size() {
+    const size = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = window.innerWidth;
       h = window.innerHeight;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    function frame(t) {
+    };
+    let last = 0;
+    const loop = (t) => {
+      requestAnimationFrame(loop);
+      if (t - last < 32 || covered || viewer.open) return;
+      const dt = Math.min(0.1, (t - last) / 1000);
+      last = t;
       ctx.clearRect(0, 0, w, h);
-      blobs.forEach((b) => {
-        const x = ((b.x + t * b.s) % 1.4 - 0.2) * w;
-        const y = b.y * h + Math.sin(t * 0.0002 + b.r * 9) * 30;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, b.r * Math.max(w, h));
-        g.addColorStop(0, `rgba(${b.hue}, ${b.a})`);
-        g.addColorStop(1, `rgba(${b.hue}, 0)`);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-      });
       embers.forEach((e) => {
-        e.y -= e.v;
+        e.y -= e.v * dt;
         if (e.y < -0.05) { e.y = 1.05; e.x = Math.random(); }
-        const x = (e.x + Math.sin(t * 0.001 + e.p) * 0.01) * w;
-        ctx.fillStyle = `rgba(192, 108, 116, ${0.35 + Math.sin(t * 0.003 + e.p) * 0.25})`;
+        ctx.fillStyle = `rgba(213, 128, 137, ${0.35 + Math.sin(t * 0.003 + e.p) * 0.25})`;
         ctx.beginPath();
-        ctx.arc(x, e.y * h, e.r, 0, Math.PI * 2);
+        ctx.arc((e.x + Math.sin(t * 0.001 + e.p) * 0.01) * w, e.y * h, e.r, 0, Math.PI * 2);
         ctx.fill();
       });
-    }
-    let last = 0;
-    function loop(t) {
-      if (t - last > 33) { frame(t); last = t; }
-      requestAnimationFrame(loop);
-    }
+    };
     size();
-    window.addEventListener('resize', () => { size(); if (reduce) frame(0); });
-    if (reduce) frame(0); else requestAnimationFrame(loop);
-  }());
+    onResize(size);
+    requestAnimationFrame(loop);
+  }
 })();
