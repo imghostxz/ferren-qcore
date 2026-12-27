@@ -68,12 +68,12 @@
   const vImg = $('#v-img');
   const vCount = $('#v-count');
   let current = 0;
-  // the small picture is already on the page: it shows at once and gives the frame its shape, the big one replaces it
+  // the frame takes the exact shape of each picture, so no outfit is ever cropped
+  vImg.addEventListener('load', () => vFrame.style.setProperty('--ratio', String(vImg.naturalWidth / vImg.naturalHeight)));
+  // the small picture shows at once, the big one replaces it when it is ready
   function show(i) {
     current = (i + SKINS.length) % SKINS.length;
     const id = SKINS[current];
-    const small = $(`[data-skin="${id}"] img`);
-    vFrame.style.setProperty('--ratio', String(small && small.naturalWidth ? small.naturalWidth / small.naturalHeight : 0.625));
     vImg.src = thumb(id);
     vImg.alt = label(id);
     vCount.textContent = `Outfit ${current + 1} of ${SKINS.length}`;
@@ -106,10 +106,10 @@
   // swipe: the picture follows the finger; a flick or a third of the way turns the page
   let swipe = null;
   let swiped = false;
+  viewer.addEventListener('pointerdown', () => { swiped = false; }, true);
   viewer.addEventListener('click', (e) => { if (!swiped && (e.target === viewer || e.target === vFigure)) viewer.close(); });
   vFigure.addEventListener('pointerdown', (e) => {
     if (swipe || !e.isPrimary || e.button) return;
-    swiped = false;
     swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, v: 0, t: e.timeStamp, on: false };
   });
   vFigure.addEventListener('pointermove', (e) => {
@@ -435,7 +435,7 @@
   });
   // the big backdrops download one scene ahead of the visitor, not all at once with the page
   function load(sc) {
-    if (!sc || sc.loaded) return;
+    if (!sc || sc.loaded || !night.classList.contains('is-near')) return;
     sc.loaded = true;
     sc.bgEl.style.backgroundImage = `url("${sc.bg}")`;
   }

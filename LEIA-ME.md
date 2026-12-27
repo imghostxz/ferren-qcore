@@ -22,6 +22,7 @@ Três famílias, guardadas em `fonts/` (nada vem do Google quando alguém abre o
 - A política de segurança (CSP) fica em **três lugares iguais**: `index.html`, `terms.html` e `_headers`. Mudou em um, mude nos outros.
 - Ela só aceita arquivos do próprio site. Código dentro do HTML (`<script>...</script>`, `onclick`, `style="..."`) e arquivos de outros sites são bloqueados de propósito.
 - O `_headers` só funciona na **Cloudflare Pages** e precisa estar na **raiz** do que for publicado. O GitHub Pages ignora esse arquivo.
+- Se a galeria for publicada como subpasta junto com outros sites, junte estas regras ao `_headers` da raiz e troque `/*` por `/ferren-qcore/*` e `/fonts/*` por `/ferren-qcore/fonts/*`. Sem isso, a política valeria para os outros sites também.
 - Na Cloudflare, deixe desligados o Web Analytics automático e o Rocket Loader: a política bloqueia os dois, e o texto de privacidade diz que não há estatísticas.
 
 ## Se o endereço do site mudar
